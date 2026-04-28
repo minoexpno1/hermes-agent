@@ -403,6 +403,10 @@ def cmd_status(args) -> None:
             for key, val in provider_config.items():
                 print(f"    {key}: {val}")
 
+        if provider_name == "longmemory":
+            print("\n  Debug:     hermes longmemory inspect [--limit N]")
+            print("  Notes:     local SQLite/FTS store under $HERMES_HOME/memory/")
+
         providers = _get_available_providers()
         found = any(name == provider_name for name, _, _ in providers)
         if found:

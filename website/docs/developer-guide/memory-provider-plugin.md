@@ -145,6 +145,8 @@ def register(ctx) -> None:
 name: my-provider
 version: 1.0.0
 description: "Short description of what this provider does."
+pip_dependencies: []
+requires_env: []
 hooks:
   - on_session_end    # list hooks you implement
 ```
@@ -183,6 +185,19 @@ data_dir = Path("~/.hermes/my-provider").expanduser()
 ## Testing
 
 See `tests/agent/test_memory_plugin_e2e.py` for the complete E2E testing pattern using a real SQLite provider.
+
+For local-first providers, add focused tests that cover at minimum:
+- discovery via `discover_memory_providers()`
+- initialization + schema creation under a temp `HERMES_HOME`
+- `on_memory_write()` mirroring
+- at least one positive recall path and one skipped-write path for non-primary contexts
+- malformed recall queries that must fail closed instead of crashing
+- if you support deletion semantics, verify `remove`/archive behavior actually hides withdrawn items from future recall
+- if you implement `on_delegation()`, verify salient subagent outcomes ingest while empty/noisy ones are skipped
+- if recall ranking blends reuse/recency signals, add explicit ordering assertions for recency and previously recalled items
+- if you expose ranking explainability, assert tool/prefetch outputs surface score and score-explanation fields when requested
+- if you add hygiene / compaction helpers, cover duplicate archiving and stale low-value item cleanup
+- if hygiene is policy-driven, cover protected source types, stale source-type selection, salience thresholds, and recall-count gating
 
 ```python
 from agent.memory_manager import MemoryManager

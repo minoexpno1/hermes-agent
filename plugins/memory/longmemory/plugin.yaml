@@ -1,0 +1,9 @@
+name: longmemory
+version: 0.1.0
+description: "Local SQLite/FTS-backed long-term memory provider with mirrored built-in memory writes and minimal recall."
+pip_dependencies: []
+requires_env: []
+hooks:
+  - sync_turn
+  - on_memory_write
+  - on_delegation

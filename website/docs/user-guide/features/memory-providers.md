@@ -1,12 +1,12 @@
 ---
 sidebar_position: 4
 title: "Memory Providers"
-description: "External memory provider plugins — Honcho, OpenViking, Mem0, Hindsight, Holographic, RetainDB, ByteRover, Supermemory"
+description: "External memory provider plugins — Longmemory, Honcho, OpenViking, Mem0, Hindsight, Holographic, RetainDB, ByteRover, Supermemory"
 ---
 
 # Memory Providers
 
-Hermes Agent ships with 8 external memory provider plugins that give the agent persistent, cross-session knowledge beyond the built-in MEMORY.md and USER.md. Only **one** external provider can be active at a time — the built-in memory is always active alongside it.
+Hermes Agent ships with 9 external memory provider plugins that give the agent persistent, cross-session knowledge beyond the built-in MEMORY.md and USER.md. Only **one** external provider can be active at a time — the built-in memory is always active alongside it.
 
 ## Quick Start
 
@@ -22,7 +22,7 @@ Or set manually in `~/.hermes/config.yaml`:
 
 ```yaml
 memory:
-  provider: openviking   # or honcho, mem0, hindsight, holographic, retaindb, byterover, supermemory
+  provider: openviking   # or longmemory, honcho, mem0, hindsight, holographic, retaindb, byterover, supermemory
 ```
 
 ## How It Works
@@ -39,6 +39,32 @@ When a memory provider is active, Hermes automatically:
 The built-in memory (MEMORY.md / USER.md) continues to work exactly as before. The external provider is additive.
 
 ## Available Providers
+
+### Longmemory
+
+A local-first memory provider backed by SQLite + FTS5 under the active `HERMES_HOME`. It mirrors explicit built-in memory writes, supports a lightweight `longmemory_search` tool, and uses conservative turn-capture heuristics so non-primary contexts like cron/subagents stay read-only.
+
+| | |
+|---|---|
+| **Best for** | Local-only persistence, zero external credentials, profile-scoped experimentation |
+| **Requires** | SQLite with FTS5 support (bundled with Python on supported platforms) |
+| **Data storage** | `$HERMES_HOME/memory/longmemory.db` |
+| **Cost** | Free |
+
+**Tools (1):** `longmemory_search` (search recalled local memories)
+
+**Behavior:**
+- Mirrors built-in `memory` / `user` writes through `on_memory_write()`
+- `replace` writes retire matching mirrored items before storing the replacement, so stale values stop participating in recall
+- `remove` writes archive matching mirrored items by `old_text`, so recall can forget withdrawn durable facts
+- Ingests salient delegation outcomes into the same local store for later recall
+- Recalls by substring first, then SQLite FTS fallback
+- Ranking blends salience, prior recall reuse, and recency so fresher / reused memories surface first
+- `longmemory_search(include_score_explanation=true)` and `prefetch(..., include_score_explanation=True)` can expose score/explanation fields for debugging ranking behavior
+- Deduplicates exact mirrored memory-write duplicates and can archive stale low-value turn captures via `run_hygiene()`
+- `run_hygiene(policy=...)` supports lightweight policy tuning for which source types count as stale, which are protected, salience cutoff, and whether zero recalls are required before archiving
+- Writes only in `agent_context == "primary"`; cron/subagent/flush contexts skip persistence
+- Stores write / recall / archive / skip events in `memory_events` for debugging
 
 ### Honcho
 
@@ -103,7 +129,7 @@ hermes memory setup        # select "honcho"
 
 ```json
 {
-  "apiKey": "your-key-from-app.honcho.dev",
+  "apiKey": "your-k....dev",
   "hosts": {
     "hermes": {
       "enabled": true,
@@ -204,7 +230,7 @@ See the [Honcho page](./honcho.md#observation-directional-vs-unified) for the fu
 
 ```json
 {
-  "apiKey": "your-key",
+  "apiKey": "***",
   "workspace": "hermes",
   "peerName": "eri",
   "hosts": {
@@ -256,7 +282,6 @@ See the [Honcho page](./honcho.md#observation-directional-vs-unified) for the fu
 </details>
 
 See the [config reference](https://github.com/hermes-ai/hermes-agent/blob/main/plugins/memory/honcho/README.md) and [Honcho integration guide](https://docs.honcho.dev/v3/guides/integrations/hermes).
-
 
 ---
 
@@ -311,7 +336,7 @@ Server-side LLM fact extraction with semantic search, reranking, and automatic d
 hermes memory setup    # select "mem0"
 # Or manually:
 hermes config set memory.provider mem0
-echo "MEM0_API_KEY=your-key" >> ~/.hermes/.env
+echo "MEM0_API_KEY=*** >> ~/.hermes/.env
 ```
 
 **Config:** `$HERMES_HOME/mem0.json`
@@ -341,7 +366,7 @@ Long-term memory with knowledge graph, entity resolution, and multi-strategy ret
 hermes memory setup    # select "hindsight"
 # Or manually:
 hermes config set memory.provider hindsight
-echo "HINDSIGHT_API_KEY=your-key" >> ~/.hermes/.env
+echo "HINDSIGHT_API_KEY=*** >> ~/.hermes/.env
 ```
 
 The setup wizard installs dependencies automatically and only installs what's needed for the selected mode (`hindsight-client` for cloud, `hindsight-all` for local). Requires `hindsight-client >= 0.4.22` (auto-upgraded on session start if outdated).
@@ -424,7 +449,7 @@ Cloud memory API with hybrid search (Vector + BM25 + Reranking), 7 memory types,
 hermes memory setup    # select "retaindb"
 # Or manually:
 hermes config set memory.provider retaindb
-echo "RETAINDB_API_KEY=your-key" >> ~/.hermes/.env
+echo "RETAINDB_API_KEY=*** >> ~/.hermes/.env
 ```
 
 ---
@@ -478,7 +503,7 @@ Semantic long-term memory with profile recall, semantic search, explicit memory 
 hermes memory setup    # select "supermemory"
 # Or manually:
 hermes config set memory.provider supermemory
-echo 'SUPERMEMORY_API_KEY=***' >> ~/.hermes/.env
+echo 'SUPERMEMORY_API_KEY=*** >> ~/.hermes/.env
 ```
 
 **Config:** `$HERMES_HOME/supermemory.json`
@@ -526,6 +551,7 @@ echo 'SUPERMEMORY_API_KEY=***' >> ~/.hermes/.env
 
 | Provider | Storage | Cost | Tools | Dependencies | Unique Feature |
 |----------|---------|------|-------|-------------|----------------|
+| **Longmemory** | Local | Free | 1 | None | SQLite/FTS local-first mirrored memory |
 | **Honcho** | Cloud | Paid | 5 | `honcho-ai` | Dialectic user modeling + session-scoped context |
 | **OpenViking** | Self-hosted | Free | 5 | `openviking` + server | Filesystem hierarchy + tiered loading |
 | **Mem0** | Cloud | Paid | 3 | `mem0ai` | Server-side LLM extraction |
@@ -539,7 +565,7 @@ echo 'SUPERMEMORY_API_KEY=***' >> ~/.hermes/.env
 
 Each provider's data is isolated per [profile](/docs/user-guide/profiles):
 
-- **Local storage providers** (Holographic, ByteRover) use `$HERMES_HOME/` paths which differ per profile
+- **Local storage providers** (Longmemory, Holographic, ByteRover) use `$HERMES_HOME/` paths which differ per profile
 - **Config file providers** (Honcho, Mem0, Hindsight, Supermemory) store config in `$HERMES_HOME/` so each profile has its own credentials
 - **Cloud providers** (RetainDB) auto-derive profile-scoped project names
 - **Env var providers** (OpenViking) are configured via each profile's `.env` file
